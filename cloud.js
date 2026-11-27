@@ -24,7 +24,10 @@ export async function connect({onAuth,onData,onError}){
 export async function login(){if(!auth)throw Error('Aguarde a conexão com o Firebase.');const p=new api.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});await api.signInWithPopup(auth,p);}
 export async function logout(){stop.forEach(fn=>fn());stop=[];await api.signOut(auth);}
 const requireUser=()=>{if(!user||!db)throw Error('Entre com sua conta Google para salvar.');};
-const same=(a,b)=>JSON.stringify(a??null)===JSON.stringify(b??null);
+// O Firestore não preserva a ordem dos campos: comparar com chaves ordenadas,
+// senão a segunda edição do mesmo registro acusava "alterado em outro aparelho".
+const canon=v=>Array.isArray(v)?v.map(canon):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).filter(k=>v[k]!==undefined).sort().map(k=>[k,canon(v[k])])):v;
+const same=(a,b)=>JSON.stringify(canon(a??null))===JSON.stringify(canon(b??null));
 function log(tx,kind,companyId,month,detail){tx.set(api.doc(api.collection(db,root+'/activity')),{kind,companyId,month,detail,at:new Date().toISOString(),actor:user.displayName||user.email||'Usuário',uid:user.uid});}
 export async function saveEntity(kind,id,value,base,context={}){
  requireUser();const entity=api.doc(db,root+'/'+(kind==='company'?'companies':'records')+'/'+id);
